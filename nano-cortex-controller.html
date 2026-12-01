@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0d0f12">
+  <title>Nano Cortex Controller</title>
+  <style>
+    :root {
+      --bg: #0d0f12;
+      --panel: #16191f;
+      --panel-active: #1e232b;
+      --border: #2a303c;
+      --text: #f3f5f8;
+      --muted: #8a94a6;
+      --accent: #00e5ff;
+      --on-glow: rgba(0, 229, 255, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      padding: clamp(8px, 2vh, 16px) clamp(12px, 2vw, 24px);
+      gap: clamp(8px, 2vh, 16px);
+    }
+
+    /* TOP BAR & PRESET DISPLAY */
+    .header {
+      flex: 0 0 38%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(8px, 1.5vh, 14px) clamp(12px, 2vw, 20px);
+      position: relative;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: clamp(11px, 1.6vh, 14px);
+    }
+
+    .midi-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: clamp(11px, 1.5vh, 13px);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .midi-btn.connected {
+      color: #00e676;
+      border-color: rgba(0, 230, 118, 0.4);
+      background: rgba(0, 230, 118, 0.1);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #616a7a;
+    }
+
+    .midi-btn.connected .dot {
+      background: #00e676;
+      box-shadow: 0 0 8px #00e676;
+    }
+
+    .hint-text {
+      color: var(--muted);
+      font-size: clamp(10px, 1.4vh, 12px);
+    }
+
+    .preset-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: clamp(40px, 7vh, 60px);
+      height: clamp(40px, 7vh, 60px);
+      border-radius: 12px;
+      font-size: clamp(18px, 3vh, 26px);
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .nav-btn:active {
+      background: rgba(255, 255, 255, 0.15);
+      transform: scale(0.96);
+    }
+
+    .preset-info {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: clamp(10px, 2vw, 24px);
+      overflow: hidden;
+      flex: 1;
+      text-align: center;
+    }
+
+    .preset-num {
+      font-size: clamp(32px, 8vh, 68px);
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+
+    .preset-name {
+      font-size: clamp(24px, 6.5vh, 56px);
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      padding: 2px 8px;
+      border-radius: 8px;
+      line-height: 1.1;
+    }
+
+    .preset-name:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* 5-FOOTSWITCH PEDALBOARD */
+    .pedalboard {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: clamp(8px, 1.5vw, 16px);
+      min-height: 0;
+    }
+
+    .pedal {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(10px, 2vh, 18px) 8px;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.08s, border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+      min-width: 0;
+    }
+
+    .pedal:active {
+      transform: scale(0.97);
+    }
+
+    .pedal.on {
+      background: var(--panel-active);
+      border-color: var(--pedal-color, var(--accent));
+      box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.03), 0 0 18px var(--pedal-glow, var(--on-glow));
+    }
+
+    .led {
+      width: clamp(14px, 2.4vh, 20px);
+      height: clamp(14px, 2.4vh, 20px);
+      border-radius: 50%;
+      background: #2b313d;
+      border: 2px solid #16191f;
+      transition: all 0.15s;
+    }
+
+    .pedal.on .led {
+      background: var(--pedal-color, var(--accent));
+      box-shadow: 0 0 14px var(--pedal-color, var(--accent)), 0 0 4px #fff;
+    }
+
+    .fx-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .fx-name {
+      font-size: clamp(13px, 2.5vh, 21px);
+      font-weight: 800;
+      text-align: center;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 4px;
+    }
+
+    .pedal.on .fx-name {
+      color: #ffffff;
+    }
+
+    .fx-state {
+      font-size: clamp(11px, 1.8vh, 14px);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #555e6e;
+    }
+
+    .pedal.on .fx-state {
+      color: var(--pedal-color, var(--accent));
+    }
+
+    .edit-fx-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      opacity: 0.6;
+    }
+
+    .edit-fx-btn:hover {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .footswitch {
+      width: clamp(32px, 5.5vh, 46px);
+      height: clamp(32px, 5.5vh, 46px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #d8dee9, #7b8494 60%, #434a54);
+      border: 3px solid #232730;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+    }
+
+    /* ORIENTATION PROMPT FOR PORTRAIT MOBILE */
+    .rotate-notice {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 15, 18, 0.96);
+      z-index: 999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 16px;
+    }
+
+    @media (orientation: portrait) and (max-width: 768px) {
+      .rotate-notice {
+        display: flex;
+      }
+    }
+
+    .rotate-btn {
+      margin-top: 8px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="rotate-notice" id="rotateNotice">
+    <div style="font-size: 42px;">📱🔄</div>
+    <div style="font-size: 18px; font-weight: 700;">Gira el móvil en horizontal</div>
+    <div style="font-size: 14px; color: #8a94a6; max-width: 280px;">La pedalera de 5 pulsadores está diseñada para verse en pantalla apaisada.</div>
+    <button class="rotate-btn" onclick="document.getElementById('rotateNotice').style.display='none'">Continuar así</button>
+  </div>
+
+  <div class="app">
+    <div class="header">
+      <div class="status-row">
+        <button class="midi-btn" id="midiStatusBtn" onclick="connectMIDI()">
+          <span class="dot"></span>
+          <span id="midiStatusText">CONECTAR MIDI (USB / BT)</span>
+        </button>
+        <span class="hint-text">Toca el nombre para editar · ✎ en cada pedal para renombrar</span>
+      </div>
+
+      <div class="preset-main">
+        <button class="nav-btn" onclick="changePreset(-1)" aria-label="Preset anterior">◀</button>
+        <div class="preset-info">
+          <span class="preset-num" id="presetNum">01</span>
+          <span class="preset-name" id="presetName" onclick="renamePreset()">Clean Blues</span>
+        </div>
+        <button class="nav-btn" onclick="changePreset(1)" aria-label="Preset siguiente">▶</button>
+      </div>
+    </div>
+
+    <div class="pedalboard" id="pedalboard"></div>
+  </div>
+
+  <script>
+    const TOTAL_PRESETS = 64;
+    const DEFAULT_SLOTS = [
+      { id: 0, name: 'PRE FX',   cc: 36, color: '#ff9100', glow: 'rgba(255, 145, 0, 0.25)' },
+      { id: 1, name: 'CAPTURE',  cc: 37, color: '#ff3d00', glow: 'rgba(255, 61, 0, 0.25)' },
+      { id: 2, name: 'IR / CAB', cc: 38, color: '#00e5ff', glow: 'rgba(0, 229, 255, 0.25)' },
+      { id: 3, name: 'POST FX 1',cc: 39, color: '#00e676', glow: 'rgba(0, 230, 118, 0.25)' },
+      { id: 4, name: 'POST FX 2',cc: 40, color: '#d500f9', glow: 'rgba(213, 0, 249, 0.25)' }
+    ];
+
+    let state = loadState();
+    let midiAccess = null;
+    let midiOutputs = [];
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('nanoCortexState_v1'));
+        if (saved && Array.isArray(saved.presets) && saved.presets.length === TOTAL_PRESETS) {
+          return saved;
+        }
+      } catch (e) {}
+
+      const presets = Array.from({ length: TOTAL_PRESETS }, (_, i) => ({
+        name: i === 0 ? 'Clean Blues' : `Preset ${String(i + 1).padStart(2, '0')}`,
+        fxNames: DEFAULT_SLOTS.map(s => s.name),
+        fxStates: [false, true, true, false, false]
+      }));
+
+      return { currentPreset: 0, presets };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('nanoCortexState_v1', JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function render() {
+      const pIdx = state.currentPreset;
+      const preset = state.presets[pIdx];
+
+      document.getElementById('presetNum').textContent = String(pIdx + 1).padStart(2, '0');
+      document.getElementById('presetName').textContent = preset.name;
+
+      const board = document.getElementById('pedalboard');
+      board.innerHTML = '';
+
+      DEFAULT_SLOTS.forEach((slot, idx) => {
+        const isOn = preset.fxStates[idx];
+        const fxLabel = preset.fxNames[idx] || slot.name;
+
+        const pedal = document.createElement('div');
+        pedal.className = `pedal ${isOn ? 'on' : ''}`;
+        pedal.style.setProperty('--pedal-color', slot.color);
+        pedal.style.setProperty('--pedal-glow', slot.glow);
+
+        pedal.onclick = (e) => {
+          if (e.target.classList.contains('edit-fx-btn')) return;
+          toggleFX(idx);
+        };
+
+        pedal.innerHTML = `
+          <button class="edit-fx-btn" title="Renombrar efecto" onclick="renameFX(${idx})">✎</button>
+          <div class="led"></div>
+          <div class="fx-center">
+            <div class="fx-name">${escapeHtml(fxLabel)}</div>
+            <div class="fx-state">${isOn ? 'ON' : 'OFF'}</div>
+          </div>
+          <div class="footswitch"></div>
+        `;
+        board.appendChild(pedal);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function changePreset(delta) {
+      state.currentPreset = (state.currentPreset + delta + TOTAL_PRESETS) % TOTAL_PRESETS;
+      saveState();
+      render();
+      sendPC(state.currentPreset);
+    }
+
+    function setPreset(index) {
+      if (index < 0 || index >= TOTAL_PRESETS) return;
+      state.currentPreset = index;
+      saveState();
+      render();
+    }
+
+    function toggleFX(slotIdx, forcedState = null, sendMidi = true) {
+      const preset = state.presets[state.currentPreset];
+      const nextState = forcedState !== null ? forcedState : !preset.fxStates[slotIdx];
+      preset.fxStates[slotIdx] = nextState;
+      saveState();
+      render();
+      if (sendMidi) {
+        sendCC(DEFAULT_SLOTS[slotIdx].cc, nextState ? 127 : 0);
+      }
+    }
+
+    function renamePreset() {
+      const current = state.presets[state.currentPreset].name;
+      const next = prompt(`Nombre para el Preset ${String(state.currentPreset + 1).padStart(2, '0')}:`, current);
+      if (next !== null && next.trim() !== '') {
+        state.presets[state.currentPreset].name = next.trim();
+        saveState();
+        render();
+      }
+    }
+
+    function renameFX(slotIdx) {
+      const current = state.presets[state.currentPreset].fxNames[slotIdx];
+      const next = prompt(`Nombre del pulsador ${slotIdx + 1} en este preset:`, current);
+      if (next !== null && next.trim() !== '') {
+        state.presets[state.currentPreset].fxNames[slotIdx] = next.trim();
+        saveState();
+        render();
+      }
+    }
+
+    // WEB MIDI (USB-C / OS BLE MIDI)
+    async function connectMIDI() {
+      if (!navigator.requestMIDIAccess) {
+        alert('Tu navegador no soporta Web MIDI. Usa Google Chrome en Android, Mac o Windows.');
+        return;
+      }
+      try {
+        midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+        setupMIDIPorts();
+        midiAccess.onstatechange = setupMIDIPorts;
+      } catch (err) {
+        alert('No se pudo acceder a MIDI: ' + err.message);
+      }
+    }
+
+    function setupMIDIPorts() {
+      if (!midiAccess) return;
+      midiOutputs = [];
+      let connectedName = '';
+
+      for (let input of midiAccess.inputs.values()) {
+        input.onmidimessage = handleMIDIMessage;
+        if (!connectedName || input.name.toLowerCase().includes('nano')) {
+          connectedName = input.name;
+        }
+      }
+
+      for (let output of midiAccess.outputs.values()) {
+        midiOutputs.push(output);
+        if (!connectedName || output.name.toLowerCase().includes('nano')) {
+          connectedName = output.name;
+        }
+      }
+
+      const btn = document.getElementById('midiStatusBtn');
+      const txt = document.getElementById('midiStatusText');
+      if (connectedName) {
+        btn.classList.add('connected');
+        txt.textContent = `MIDI: ${connectedName.toUpperCase()}`;
+      } else {
+        btn.classList.remove('connected');
+        txt.textContent = 'CONECTAR MIDI (USB / BT)';
+      }
+    }
+
+    function handleMIDIMessage(event) {
+      const [status, data1, data2] = event.data;
+      const command = status & 0xf0;
+
+      // Program Change (0xC0)
+      if (command === 0xC0) {
+        setPreset(data1);
+      }
+      // Control Change (0xB0)
+      else if (command === 0xB0) {
+        const slotIdx = DEFAULT_SLOTS.findIndex(s => s.cc === data1);
+        if (slotIdx !== -1) {
+          const isOn = data2 >= 64;
+          toggleFX(slotIdx, isOn, false);
+        }
+      }
+    }
+
+    function sendPC(program) {
+      midiOutputs.forEach(out => {
+        try { out.send([0xC0, program]); } catch (e) {}
+      });
+    }
+
+    function sendCC(cc, value) {
+      midiOutputs.forEach(out => {
+        try { out.send([0xB0, cc, value]); } catch (e) {}
+      });
+    }
+
+    // Auto-init MIDI if permitted
+    if (navigator.requestMIDIAccess) {
+      navigator.requestMIDIAccess().then(access => {
+        midiAccess = access;
+        setupMIDIPorts();
+        midiAccess.onstatechange = setupMIDIPorts;
+      }).catch(() => {});
+    }
+
+    render();
+  </script>
+</body>
+</html>
